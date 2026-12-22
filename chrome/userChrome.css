@@ -1,0 +1,256 @@
+/* ==========================================================================
+   singl: tabs and the address bar in a single row.
+   The address bar (#nav-bar) is hidden. When it gets focus (double-click a
+   tab, Cmd/Ctrl+L, Cmd/Ctrl+T) the active tab animates wider (other tabs and
+   buttons make room) and the address bar covers exactly its area. The
+   position (--sg-*) is set on every frame by singl.uc.js.
+   Requires singl.uc.js — this CSS alone hides the address bar.
+   ========================================================================== */
+
+/* Easing curves */
+:root {
+  --sg-ease-open: cubic-bezier(0.25, 1.25, 0.5, 1);  /* soft "springy" expand */
+  --sg-ease-close: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* --- Hidden state: the bar is taken out of the layout but stays focusable --- */
+#nav-bar {
+  position: fixed !important;
+  z-index: 1000 !important;
+  top: var(--sg-top, -500px) !important;
+  left: var(--sg-left, 0px) !important;
+  width: var(--sg-width, 500px) !important;
+  height: var(--sg-height, 36px) !important;
+  /* Width and position are animated by the tab (JS keeps the bar in sync) */
+  transition: opacity 150ms ease-in 60ms !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  align-items: center !important;
+}
+
+/* --- Editing state: the bar is shown over the expanded tab --- */
+:root[sg-editing] #nav-bar {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  transition: opacity 90ms ease-out !important;
+}
+
+/* --- The tab the bar is shown over: animates wider --- */
+.tabbrowser-tab[sg-tab] {
+  min-width: var(--sg-tab-w) !important;
+  max-width: var(--sg-tab-w) !important;
+  transition:
+    min-width 280ms var(--sg-ease-open),
+    max-width 280ms var(--sg-ease-open) !important;
+}
+.tabbrowser-tab[sg-tab][sg-closing] {
+  transition:
+    min-width 200ms var(--sg-ease-close),
+    max-width 200ms var(--sg-ease-close) !important;
+}
+
+/* Popups of the address bar (search engines etc.) are always clickable,
+   even while the bar is being hidden */
+#nav-bar :is(panel, menupopup) {
+  pointer-events: auto !important;
+}
+
+/* Lock / measure the tab width without animation */
+:root[sg-instant] .tabbrowser-tab[sg-tab] {
+  transition: none !important;
+}
+
+/* The bar's contents fade in slightly after its background */
+#nav-bar #urlbar > .urlbar-input-container {
+  opacity: 0;
+  transition: opacity 80ms ease-in;
+}
+:root[sg-editing] #nav-bar #urlbar > .urlbar-input-container {
+  opacity: 1;
+  transition: opacity 160ms ease-out 90ms;
+}
+
+/* The tab's label fades out under the bar and back in when it closes */
+.tabbrowser-tab .tab-content {
+  transition: opacity 180ms ease-out 80ms;
+}
+:root[sg-editing] .tabbrowser-tab[sg-tab] .tab-content {
+  opacity: 0;
+  transition: opacity 80ms ease-in;
+}
+
+/* System "Reduce motion": no animations */
+@media (prefers-reduced-motion: reduce) {
+  #nav-bar,
+  #nav-bar #urlbar > .urlbar-input-container,
+  .tabbrowser-tab[sg-tab],
+  .tabbrowser-tab .tab-content {
+    transition: none !important;
+  }
+}
+
+/* Keep only the URL field itself in the bar
+   (other nav-bar buttons are hidden; extensions stay reachable via 🧩) */
+#nav-bar > .titlebar-spacer,
+#nav-bar-customization-target > :not(#urlbar-container),
+#nav-bar > :not(#nav-bar-customization-target) {
+  display: none !important;
+}
+
+#nav-bar-customization-target {
+  height: 100% !important;
+  align-items: center !important;
+}
+
+#urlbar-container {
+  flex: 1 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin: 0 !important;
+  --urlbar-container-padding-block: 0px;
+}
+
+/* --- Tab row: compact star / back / forward / reload buttons --- */
+#sg-nav-buttons :is(#sg-bookmarks-button, #back-button, #forward-button, #reload-button, #stop-button) {
+  padding-inline: 0 !important;
+}
+#sg-nav-buttons :is(#sg-bookmarks-button, #back-button, #forward-button, #reload-button, #stop-button) > .toolbarbutton-icon {
+  width: calc(16px + 2 * 5px) !important;
+  padding: 5px !important;
+}
+
+#sg-nav-buttons {
+  padding-inline: 4px 2px;
+}
+
+/* Star button: hollow, filled while the bookmarks toolbar is open */
+#sg-bookmarks-button {
+  list-style-image: url("chrome://browser/skin/bookmark-hollow.svg");
+}
+#sg-bookmarks-button[checked] {
+  list-style-image: url("chrome://browser/skin/bookmark.svg");
+}
+#sg-bookmarks-button[checked] > .toolbarbutton-icon {
+  background-color: transparent !important;
+  fill: var(--toolbarbutton-icon-fill-attention, currentColor) !important;
+}
+
+/* Menu, extensions and downloads buttons moved to the end of the tab row */
+#TabsToolbar > :is(#downloads-button, #unified-extensions-button, #PanelUI-button) {
+  align-self: center;
+}
+
+/* The toolbox must paint above the page, so the floating bookmarks
+   toolbar (and the invisible layer under it) isn't covered by the page */
+#navigator-toolbox {
+  z-index: 10 !important;
+}
+
+/* --- Bookmarks toolbar: a separate floating strip under the tabs ---
+       Same rounding as the tabs, doesn't touch the window edges, overlays the
+       page (content doesn't jump). Closed by clicking anywhere (singl.uc.js). */
+#PersonalToolbar {
+  position: fixed !important;
+  z-index: 999 !important;
+  top: calc(var(--sg-bm-top, 44px) + 4px) !important;
+  left: 8px !important;
+  right: 8px !important;
+  width: auto !important;
+  min-height: 32px !important;
+  max-height: none !important;
+  padding: 2px 10px !important;
+  background: light-dark(#ffffff, #2b2a33) !important;
+  border: 1px solid light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.12)) !important;
+  border-radius: var(--tab-border-radius, 24px) !important;
+  box-shadow: 0 6px 20px light-dark(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.45)) !important;
+  transform-origin: top center;
+  transition: none !important;
+}
+/* While collapsed it stays floating (doesn't push the page) and invisible */
+#PersonalToolbar[collapsed] {
+  visibility: collapse !important;
+  pointer-events: none !important;
+}
+#PersonalToolbar:not([collapsed]) {
+  animation: sg-bm-in 220ms var(--sg-ease-open) !important;
+}
+#PersonalToolbar[sg-closing] {
+  animation: sg-bm-out 140ms var(--sg-ease-close) forwards !important;
+}
+@keyframes sg-bm-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes sg-bm-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(-8px) scale(0.98); }
+}
+
+/* Invisible layer over the page while the bookmarks toolbar is open:
+   clicking the page closes it (without clicking anything on the page). */
+#sg-bm-scrim {
+  display: none;
+  position: fixed;
+  z-index: 998;
+  top: var(--sg-bm-top, 44px);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: transparent;
+}
+:root[sg-bm-open] #sg-bm-scrim {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #PersonalToolbar:not([collapsed]),
+  #PersonalToolbar[sg-closing] {
+    animation: none !important;
+  }
+}
+
+/* ⚠ on insecure (http) sites: always visible */
+.tabbrowser-tab[sg-insecure] .tab-content::before {
+  content: "⚠";
+  font-size: 11px;
+  line-height: 1;
+  margin-inline-end: 4px;
+  color: light-dark(#b45309, #fbbf24);
+  align-self: center;
+}
+
+/* --- Loading progress line at the bottom of the tab --- */
+.tabbrowser-tab .tab-background {
+  position: relative;
+}
+.tabbrowser-tab[sg-loading] .tab-background::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  bottom: 2px;
+  height: 2px;
+  width: calc((100% - 28px) * var(--sg-progress, 0));
+  border-radius: 1px;
+  background: var(--toolbarbutton-icon-fill-attention, AccentColor);
+  opacity: 0.85;
+  transition: width 220ms ease-out, opacity 300ms ease-out;
+}
+.tabbrowser-tab[sg-loading-instant] .tab-background::after {
+  transition: none;
+}
+.tabbrowser-tab[sg-loaded] .tab-background::after {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabbrowser-tab[sg-loading] .tab-background::after {
+    transition: none !important;
+  }
+}
