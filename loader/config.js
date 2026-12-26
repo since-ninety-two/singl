@@ -5,6 +5,10 @@ try {
     const Ci = Components.interfaces;
     const Cc = Components.classes;
     let registered = null; // null: not tried yet, false: no scripts, array: file names
+    // registerChrome() returns a handle that unregisters the package when it is
+    // garbage-collected: keep it for the whole session, or windows opened later
+    // (e.g. a private window) silently get no scripts.
+    let chromeHandle = null;
 
     // Firefox no longer loads scripts from file:// URIs, so the profile's
     // chrome/ folder is registered as chrome://singl-loader/content/
@@ -28,7 +32,7 @@ try {
       names.sort();
       const manifest = dir.clone();
       manifest.append("chrome.manifest"); // the file doesn't need to exist, it's only the base URI
-      Cc["@mozilla.org/addons/addon-manager-startup;1"]
+      chromeHandle = Cc["@mozilla.org/addons/addon-manager-startup;1"]
         .getService(Ci.amIAddonManagerStartup)
         .registerChrome(Services.io.newFileURI(manifest), [["content", "singl-loader", "./"]]);
       registered = names;
